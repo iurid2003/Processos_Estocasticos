@@ -1,63 +1,59 @@
-from collections.abc import Iterable
-from math import erf
+import matplotlib.pyplot as plt
+import numpy as np 
+import pre 
+## Parametros 
 
-import numpy as np
-import numpy.typing as npt
+N = 100_000 # N realizacoes
 
+# Experimento 
 
-def is_inside(
-    x: npt.NDArray[np.floating], center: float, width: float
-) -> npt.NDArray[np.bool_]:
-    a = center - width / 2
-    b = center + width / 2
-    return (a <= x) & (x < b)
+U = np.random.uniform(0,4,N)
+X = np.empty_like(U)
 
+idx1 = U <= 1 ## 
+idx2 = U > 1 ##
 
-def hist(
-    data: npt.ArrayLike,
-    bin_centers: Iterable[float],
-) -> npt.NDArray[np.floating]:
-    data = np.asarray(data)
-    bin_centers = np.asarray(bin_centers)
-    diffs = np.diff(bin_centers)
-    if not np.allclose(diffs, diffs[0]):
-        raise ValueError("`bin_centers` must be equally spaced")
-    dx = diffs[0]
-    edges = np.concatenate([bin_centers - dx / 2, [bin_centers[-1] + dx / 2]])
-    hist, _ = np.histogram(data, bins=edges, density=True)
-    return hist
+X[idx1] = np.random.uniform(0,2,idx1.sum())    # Uniforme 
+X[idx2] = np.random.binomial(1,2/3,idx2.size) # Bernoulli(2/3)
 
+## Calculos
 
-def hist2(
-    data1: npt.ArrayLike,
-    data2: npt.ArrayLike,
-    bin_centers1: Iterable[float],
-    bin_centers2: Iterable[float],
-) -> np.ndarray:
-    data1 = np.asarray(data1)
-    data2 = np.asarray(data2)
-    bin_centers1 = np.asarray(bin_centers1)
-    bin_centers2 = np.asarray(bin_centers2)
-    diffs1 = np.diff(bin_centers1)
-    diffs2 = np.diff(bin_centers2)
-    if not (np.allclose(diffs1, diffs1[0]) and np.allclose(diffs2, diffs2[0])):
-        raise ValueError("bin_centers1 and bin_centers2 must be equally spaced")
-    dx1, dx2 = diffs1[0], diffs2[0]
-    edges1 = np.concatenate([bin_centers1 - dx1 / 2, [bin_centers1[-1] + dx1 / 2]])
-    edges2 = np.concatenate([bin_centers2 - dx2 / 2, [bin_centers2[-1] + dx2 / 2]])
-    hist, _, _ = np.histogram2d(data1, data2, bins=[edges1, edges2], density=True)
-    return hist
+dx = 0.01
+xs = np.arange(-0.5,2.5,dx)
+pdf_X_teo = (xs <= dx) * (dx < xs)
+pdf_X_sim = pre.hist(X,xs)
+
+cdf_X_teo = (
+     (0)   *  (xs < 0)
+    
+   + (1/4 + (1/8)*xs) * (0 <= xs)*(xs< 1)
+   + (7/8 + (xs - 1)) * (1 <= xs)*(xs < 2)
+   + (1)              * (2 <= xs)
+)
+cdf_X_sim = np.cumsum(pdf_X_sim) * dx
+
+plt.subplot(2,1,2)
+plt.plot(xs,cdf_X_sim)
+plt.ylim(-0.1,0.6)
+plt.xlabel("$x$")
+plt.ylabel("$f_X(x)$")
+plt.grid()
+
+ev_X_teo = (3/4)
+ev_X_sim = np.mean(X)
+
+print(f"Sim :E[x] = {ev_X_sim:g}")
 
 
-@np.vectorize
-def phi(x: float) -> float:
-    return 0.5 * (1 + erf(x / np.sqrt(2)))
+# Saida
+
+plt.subplot(2,1,1)
+plt.bar(xs,pdf_X_sim,width=0.8*dx)
+plt.plot(xs,pdf_X_teo)
+plt.ylim(-0.1,0.6)
+plt.xlabel("$x$")
+plt.ylabel("$f_X(x)$")
+plt.grid()
+plt.show()
 
 
-arrowprops = {
-    "arrowstyle": "-|>",
-    "color": "b",
-    "linewidth": 3,
-    "shrinkA": 0,
-    "shrinkB": 0,
-}
